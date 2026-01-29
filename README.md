@@ -18,7 +18,7 @@ Este repositório contém a implementação das etapas **1**, **2** e **3** do t
 
 ## Docker (opcional)
 
-Há um `docker-compose.yml` na raiz para subir PostgreSQL e inicializar o schema da etapa 3.
+Há um `docker-compose.yml` na raiz para subir PostgreSQL e inicializar o schema e a carga da etapa 3 automaticamente.
 Detalhes em [3-banco-de-dados/README.md](3-banco-de-dados/README.md).
 
 ## Saídas geradas

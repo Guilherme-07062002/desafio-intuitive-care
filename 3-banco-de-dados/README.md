@@ -43,8 +43,8 @@ Há um `docker-compose.yml` na raiz que sobe um PostgreSQL já inicializado com 
 
 Fluxo sugerido:
 1) Subir o container
-2) Rodar `load_docker.sql` (usa paths em `/workspace`)
-3) Rodar `analytics.sql`
+2) O load e as queries analíticas são executados automaticamente na primeira subida (arquivos em `3-banco-de-dados/init/`).
+3) Se precisar reexecutar manualmente, use `load_docker.sql` e depois `analytics.sql`.
 
 Observação: o cadastro de operadoras é esperado em
 `/workspace/2-transformacao-validacao/data/input/Relatorio_cadop.csv`.
