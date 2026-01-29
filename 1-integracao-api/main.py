@@ -5,6 +5,11 @@ import re
 from urllib.parse import urljoin
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
+from zipfile import ZipFile
+import io
+import zipfile
+import pandas as pd
+import unicodedata
 
 BASE_URL = "https://dadosabertos.ans.gov.br/FTP/PDA/demonstracoes_contabeis/"
 
@@ -13,6 +18,7 @@ VERIFY_SSL = os.getenv("HTTP_VERIFY", "false").strip().lower() in ("1", "true", 
 MAX_RETRIES = int(os.getenv("HTTP_RETRIES", "3"))
 BACKOFF = float(os.getenv("HTTP_BACKOFF", "0.5"))
 USER_AGENT = os.getenv("HTTP_USER_AGENT", "intuitive-care-bot/1.0 (+requests)")
+DEBUG_LOG = os.getenv("DEBUG_LOG", "false").strip().lower() in ("1", "true", "yes")
 
 
 def get_http_session():
@@ -108,27 +114,317 @@ def get_last_3_quarters_urls():
 
     return quarter_urls
 
+def _ensure_dir(path: str):
+    os.makedirs(path, exist_ok=True)
+
+def _strip_accents(s: str) -> str:
+    if not isinstance(s, str):
+        return s
+    return ''.join(c for c in unicodedata.normalize('NFKD', s) if not unicodedata.combining(c))
+
+def _norm(s: str) -> str:
+    if s is None:
+        return ''
+    return _strip_accents(s).lower()
+
+def parse_period_from_url(url: str):
+    m = re.search(r"([1-4])T(\d{4})", url)
+    if m:
+        return int(m.group(2)), int(m.group(1))
+    return None, None
+
+DATA_DIR = os.path.join(os.path.dirname(__file__), 'data')
+RAW_DIR = os.path.join(DATA_DIR, 'raw')
+EXTRACT_DIR = os.path.join(DATA_DIR, 'extract')
+OUT_DIR = os.path.join(DATA_DIR, 'normalized')
+OUT_FILE = os.path.join(OUT_DIR, 'despesas_sinistros.csv')
+
+KEYWORDS = ["despesa", "despesas", "evento", "eventos", "sinistro", "sinistros"]
+
+def download_zip(url: str, dest_dir: str) -> str | None:
+    _ensure_dir(dest_dir)
+    fname = url.rsplit('/', 1)[-1]
+    dest_path = os.path.join(dest_dir, fname)
+    try:
+        with SESSION.get(url, timeout=max(30, DEFAULT_TIMEOUT), stream=True) as r:
+            r.raise_for_status()
+            with open(dest_path, 'wb') as f:
+                for chunk in r.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        f.write(chunk)
+        return dest_path
+    except Exception as e:
+        print(f"Falha no download {url}: {e}")
+        return None
+
+def _is_within_directory(directory: str, target: str) -> bool:
+    abs_directory = os.path.abspath(directory)
+    abs_target = os.path.abspath(target)
+    return os.path.commonprefix([abs_directory, abs_target]) == abs_directory
+
+def safe_extract(zipf: ZipFile, path: str):
+    _ensure_dir(path)
+    for member in zipf.infolist():
+        member_path = os.path.join(path, member.filename)
+        if not _is_within_directory(path, member_path):
+            raise Exception("Tentativa de Zip-Slip detectada")
+    zipf.extractall(path)
+
+def extract_zip(zip_path: str, out_dir: str) -> str | None:
+    _ensure_dir(out_dir)
+    try:
+        with ZipFile(zip_path) as zf:
+            base = os.path.splitext(os.path.basename(zip_path))[0]
+            target = os.path.join(out_dir, base)
+            safe_extract(zf, target)
+            return target
+    except zipfile.BadZipFile:
+        print(f"Arquivo ZIP inválido: {zip_path}")
+        return None
+    except Exception as e:
+        print(f"Falha ao extrair {zip_path}: {e}")
+        return None
+
+def file_matches_keywords(path: str) -> bool:
+    name = _norm(os.path.basename(path))
+    return any(k in name for k in KEYWORDS)
+
+def _header_or_sample_matches(path: str) -> bool:
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext in (".csv", ".txt"):
+            df = pd.read_csv(path, sep=None, engine="python", dtype=str, nrows=50)
+        elif ext in (".xlsx", ".xlsm", ".xltx", ".xltm"):
+            df = pd.read_excel(path, dtype=str, nrows=50)
+        else:
+            return False
+    except Exception:
+        return False
+    
+    norm_cols = [_norm(c) for c in df.columns]
+    for k in KEYWORDS:
+        if any(k in c for c in norm_cols):
+            return True
+    
+    try:
+        sample_text = " ".join(
+            _norm(str(v)) for v in df.head(20).astype(str).fillna("").values.ravel().tolist()
+        )
+        return any(k in sample_text for k in KEYWORDS)
+    except Exception:
+        return False
+
+ALLOWED_EXTS = (".csv", ".txt", ".xlsx", ".xlsm", ".xltx", ".xltm")
+
+def discover_candidate_files(root_dir: str) -> list[str]:
+    by_name = []
+    tabular = []
+    for dirpath, _, filenames in os.walk(root_dir):
+        for fn in filenames:
+            full = os.path.join(dirpath, fn)
+            if file_matches_keywords(full):
+                by_name.append(full)
+            elif os.path.splitext(full)[1].lower() in ALLOWED_EXTS:
+                tabular.append(full)
+
+    if by_name:
+        return by_name
+    
+    return tabular
+
+def find_best_column(cols: list[str], patterns: list[str]) -> str | None:
+    norm_cols = [(_norm(c), c) for c in cols]
+    pats = [re.compile(p, flags=re.IGNORECASE) for p in patterns]
+    for p in pats:
+        for nc, original in norm_cols:
+            if p.search(nc):
+                return original
+    return None
+
+def normalize_dataframe(df: pd.DataFrame, *, ano: int | None, trimestre: int | None, arquivo: str) -> pd.DataFrame:
+    cols = list(df.columns)
+    valor_col = find_best_column(cols, [r"\bvalor(es)?\b", r"\bvlr?\b", r"despesa", r"total"]) or None
+    desc_col = find_best_column(cols, [r"descricao", r"conta", r"item", r"titulo"]) or None
+    ans_col = find_best_column(cols, [r"registro\s*ans", r"\bans\b", r"codigo\s*ans"]) or None
+    comp_col = find_best_column(cols, [r"competencia", r"periodo", r"mes", r"ano"]) or None
+    
+    out = pd.DataFrame()
+    if valor_col and valor_col in df:
+        out["valor"] = pd.to_numeric(df[valor_col].astype(str).str.replace(".", "", regex=False).str.replace(",", "."), errors="coerce")
+    else:
+        num_cols = df.select_dtypes(include=['number']).columns.tolist()
+        if num_cols:
+            out["valor"] = pd.to_numeric(df[num_cols[0]], errors="coerce")
+        else:
+            out["valor"] = pd.Series(dtype="float64")
+
+    if desc_col and desc_col in df:
+        out["descricao"] = df[desc_col].astype(str)
+    else:
+        str_candidate = None
+        for c in df.columns:
+            if df[c].dtype == object:
+                str_candidate = c
+                break
+        out["descricao"] = df[str_candidate].astype(str) if str_candidate else ""
+
+    if ans_col and ans_col in df:
+        out["registro_ans"] = df[ans_col].astype(str)
+    else:
+        out["registro_ans"] = None
+
+    if comp_col and comp_col in df:
+        out["competencia"] = df[comp_col].astype(str)
+    else:
+        out["competencia"] = None
+
+    out["ano"] = ano
+    out["trimestre"] = trimestre
+    out["arquivo"] = os.path.basename(arquivo)
+    
+    out = out[~out["valor"].isna()].copy()
+    return out
+
+def _filter_rows_by_keywords(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df
+    mask = pd.Series(False, index=df.index)
+    obj_cols = [c for c in df.columns if df[c].dtype == object]
+    for c in obj_cols:
+        try:
+            col_norm = df[c].astype(str).map(_norm)
+            for k in KEYWORDS:
+                mask = mask | col_norm.str.contains(k, na=False)
+        except Exception:
+            continue
+    return df[mask]
+
+def process_file(path: str, *, ano: int | None, trimestre: int | None) -> pd.DataFrame:
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext in (".csv", ".txt"):
+            try:
+                chunks = pd.read_csv(path, sep=None, engine="python", dtype=str, chunksize=100_000)
+                acc = []
+                for ch in chunks:
+                    ch = _filter_rows_by_keywords(ch)
+                    if ch.empty:
+                        continue
+                    df_chunk = normalize_dataframe(ch, ano=ano, trimestre=trimestre, arquivo=path)
+                    if not df_chunk.empty:
+                        acc.append(df_chunk)
+                if acc:
+                    return pd.concat(acc, ignore_index=True)
+                else:
+                    if DEBUG_LOG:
+                        try:
+                            sample = pd.read_csv(path, sep=None, engine="python", dtype=str, nrows=10)
+                            print(f"[DEBUG] (chunks) Sem match em {os.path.basename(path)}. Colunas: {list(sample.columns)}")
+                            for c in ["DESCRICAO", "CD_CONTA_CONTABIL"]:
+                                if c in sample.columns:
+                                    print(f"[DEBUG] {c} amostra: ", sample[c].head(5).tolist())
+                        except Exception as e:
+                            print(f"[DEBUG] Falha amostra {path}: {e}")
+                    return pd.DataFrame(columns=["valor","descricao","registro_ans","competencia","ano","trimestre","arquivo"])
+            except ValueError:
+                df = pd.read_csv(path, sep=None, engine="python", dtype=str)
+                df = _filter_rows_by_keywords(df)
+                if df.empty and DEBUG_LOG:
+                    try:
+                        sample = pd.read_csv(path, sep=None, engine="python", dtype=str, nrows=10)
+                        print(f"[DEBUG] Sem match em {os.path.basename(path)}. Colunas: {list(sample.columns)}")
+                        for c in ["DESCRICAO", "CD_CONTA_CONTABIL"]:
+                            if c in sample.columns:
+                                print(f"[DEBUG] {c} amostra: ", sample[c].head(5).tolist())
+                    except Exception as e:
+                        print(f"[DEBUG] Falha amostra {path}: {e}")
+                return normalize_dataframe(df, ano=ano, trimestre=trimestre, arquivo=path)
+        elif ext in (".xlsx", ".xlsm", ".xltx", ".xltm"):
+            df = pd.read_excel(path, dtype=str)
+            df = _filter_rows_by_keywords(df)
+            if df.empty and DEBUG_LOG:
+                try:
+                    sample = pd.read_excel(path, dtype=str, nrows=10)
+                    print(f"[DEBUG] Sem match em {os.path.basename(path)}. Colunas: {list(sample.columns)}")
+                    for c in ["DESCRICAO", "CD_CONTA_CONTABIL"]:
+                        if c in sample.columns:
+                            print(f"[DEBUG] {c} amostra: ", sample[c].head(5).tolist())
+                except Exception as e:
+                    print(f"[DEBUG] Falha amostra {path}: {e}")
+            return normalize_dataframe(df, ano=ano, trimestre=trimestre, arquivo=path)
+        else:
+            return pd.DataFrame(columns=["valor","descricao","registro_ans","competencia","ano","trimestre","arquivo"])
+    except Exception as e:
+        print(f"Falha ao processar {path}: {e}")
+        return pd.DataFrame(columns=["valor","descricao","registro_ans","competencia","ano","trimestre","arquivo"])
+
+def process_quarter_zip(url: str):
+    ano, tri = parse_period_from_url(url)
+    print(f"Processando trimestre: {tri}T{ano} -> {url}")
+    raw_q_dir = os.path.join(RAW_DIR, f"{ano}-{tri}T")
+    ext_q_dir = os.path.join(EXTRACT_DIR, f"{ano}-{tri}T")
+    _ensure_dir(OUT_DIR)
+    _ensure_dir(raw_q_dir)
+    _ensure_dir(ext_q_dir)
+
+    zip_path = download_zip(url, raw_q_dir)
+    if not zip_path:
+        return
+    extracted_root = extract_zip(zip_path, ext_q_dir)
+    if not extracted_root:
+        return
+
+    files = discover_candidate_files(extracted_root)
+    if not files:
+        print("Nenhum arquivo candidato encontrado por nome ou conteúdo; ignorando este trimestre.")
+        listed = 0
+        for dirpath, _, filenames in os.walk(extracted_root):
+            for fn in filenames:
+                print(" - arquivo extraído:", os.path.join(dirpath, fn))
+                fpath = os.path.join(dirpath, fn)
+                try:
+                    ext = os.path.splitext(fpath)[1].lower()
+                    if ext in (".csv", ".txt"):
+                        dfp = pd.read_csv(fpath, sep=None, engine="python", dtype=str, nrows=2)
+                        print("   colunas:", list(dfp.columns))
+                    elif ext in (".xlsx", ".xlsm", ".xltx", ".xltm"):
+                        dfp = pd.read_excel(fpath, dtype=str, nrows=2)
+                        print("   colunas:", list(dfp.columns))
+                except Exception as e:
+                    print("   (falha ao ler amostra:", e, ")")
+                listed += 1
+                if listed >= 20:
+                    print(" ... (lista truncada)")
+                    break
+            if listed >= 20:
+                break
+        return
+
+    out_exists = os.path.exists(OUT_FILE)
+    for f in files:
+        df_norm = process_file(f, ano=ano, trimestre=tri)
+        if df_norm.empty:
+            continue
+        df_norm.to_csv(OUT_FILE, index=False, mode='a', header=not out_exists)
+        out_exists = True
+
+def run_pipeline():
+    urls = get_last_3_quarters_urls()
+    if not urls:
+        print("Nenhuma URL de trimestre encontrada.")
+        return
+    for u in urls:
+        process_quarter_zip(u)
+
 if __name__ == "__main__":
     import urllib3
     if not VERIFY_SSL:
         urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning) 
-
+    
     urls_finais = get_last_3_quarters_urls()
-
     print("\n--- URLs Encontradas ---")
     for url in urls_finais:
         print(url)
-    if not urls_finais:
-        print("\nNenhum trimestre encontrado. Inspecionando links do ano mais recente...")
-        soup_root = get_soup(BASE_URL)
-        if soup_root:
-            years = [a['href'] for a in soup_root.find_all('a', href=True) if re.match(r'^\d{4}/$', a['href'])]
-            years.sort(key=lambda x: int(x.strip('/')), reverse=True)
-            if years:
-                latest = years[0]
-                print(f"Ano mais recente: {latest}")
-                soup_year = get_soup(urljoin(BASE_URL, latest))
-                if soup_year:
-                    print("Links encontrados:")
-                    for a in soup_year.find_all('a', href=True):
-                        print(" -", a['href'])
+    
+    print("\n--- Iniciando processamento incremental ---")
+    run_pipeline()
