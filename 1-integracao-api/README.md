@@ -1,30 +1,33 @@
-# Integração ANS – Etapa 1.2
+# Integração ANS – Etapas 1.2 e 1.3
 
-Este módulo baixa os últimos trimestres disponíveis no diretório de Demonstrações Contábeis da ANS, extrai os ZIPs, identifica arquivos com dados de Despesas com Eventos/Sinistros (por nome e por conteúdo), e normaliza os dados para um CSV único.
+Este módulo baixa os últimos trimestres disponíveis no diretório de Demonstrações Contábeis da ANS, extrai os ZIPs, identifica arquivos com dados de Despesas com Eventos/Sinistros (por nome e por conteúdo), normaliza e consolida resultados, e gera o ZIP final do consolidado com checagens de inconsistência.
 
 ## Como rodar
 
-1) Preparar ambiente:
+1) Preparar ambiente (dentro da pasta `1-integracao-api/`):
 
 ```bash
 # Criar e ativar venv local
 python -m venv .venv
-1-integracao-api\.venv\Scripts\Activate
+.\.venv\Scripts\Activate
 
 # Instalar dependências
 pip install -r requirements.txt
 ```
 
-2) Executar o pipeline:
+2) Executar o pipeline (a partir de `1-integracao-api/`):
 
 ```bash
 python main.py
 ```
 
-Arquivos gerados em `1-integracao-api/data/`:
-- `1-integracao-api/data/raw/<ano>-<T>/...zip`: ZIPs baixados
-- `1-integracao-api/data/extract/<ano>-<T>/...`: conteúdo extraído
-- `1-integracao-api/data/normalized/despesas_sinistros.csv`: dados normalizados consolidados
+Arquivos gerados em `data/` (dentro desta pasta):
+- `data/raw/<ano>-<T>/...zip`: ZIPs baixados
+- `data/extract/<ano>-<T>/...`: conteúdo extraído
+- `data/normalized/despesas_sinistros.csv`: dados normalizados consolidados (1.2)
+- `data/normalized/consolidado_despesas.csv`: consolidado (CNPJ, RazaoSocial, Trimestre, Ano, ValorDespesas) (1.3)
+- `data/normalized/consolidado_despesas.zip`: ZIP do consolidado (1.3)
+- `data/normalized/consolidado_despesas_issues.csv`: inconsistências encontradas (1.3)
 
 ## Configuração
 
@@ -35,6 +38,8 @@ Variáveis de ambiente opcionais:
 - `HTTP_BACKOFF` (padrão 0.5)
 - `HTTP_USER_AGENT` (padrão `intuitive-care-bot/1.0 (+requests)`)
 - `DEBUG_LOG` (true/false): imprime amostras e colunas quando não há correspondência
+ - `OPERADORAS_CSV_URL`: URL de um CSV com cadastro de operadoras (deve conter `Registro ANS`, `CNPJ`, `Razão Social` ou equivalentes)
+ - `OPERADORAS_CSV_PATH`: caminho local para o mesmo CSV (caso não use URL)
 
 ## Estratégia de identificação
 
@@ -66,3 +71,15 @@ Heurísticas resilientes foram usadas para lidar com variações de nomes/acento
   - Volumes de dados potencialmente grandes; evita picos de memória.
   - Uso de `chunksize` em CSV/TXT e escrita incremental em `despesas_sinistros.csv`.
   - Falhas por arquivo não interrompem o pipeline completo, com logs por trimestre.
+
+  ## Consolidação e análise (1.3)
+
+  - Consolidamos os 3 trimestres somando `valor` por (`CNPJ`, `RazaoSocial`, `Ano`, `Trimestre`) e gravando em `consolidado_despesas.csv`. O ZIP `consolidado_despesas.zip` contém o CSV final.
+  - `CNPJ` e `RazaoSocial` são obtidos por join do `registro_ans` com um cadastro de operadoras fornecido via `OPERADORAS_CSV_URL` ou `OPERADORAS_CSV_PATH`. Se indisponível, os campos permanecem vazios e isso é sinalizado em logs.
+
+  Tratamento de inconsistências (registrado em `consolidado_despesas_issues.csv`):
+  - CNPJ com múltiplas razões sociais: mantemos a razão social mais frequente para o CNPJ e marcamos ocorrência (`CNPJ_MULTIPLAS_RAZOES`).
+  - Valores zerados/negativos: mantemos no consolidado (podem ser estornos/ajustes) e marcamos (`VALOR_NAO_POSITIVO`).
+  - Competência inconsistente: quando `competencia` indica mês/ano incompatíveis com (`Ano`,`Trimestre`), marcamos (`COMPETENCIA_INCONSISTENTE`). O consolidado usa (`Ano`,`Trimestre`) extraídos da origem e considerados fonte de verdade.
+
+  Observação: se houver regras/códigos contábeis oficiais para identificar “Despesas com Eventos/Sinistros”, recomenda-se incluí-los no filtro para elevar a precisão.
