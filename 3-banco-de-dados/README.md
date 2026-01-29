@@ -1,0 +1,45 @@
+# Banco de Dados e Análise (Etapa 3)
+
+Implementação em **PostgreSQL > 10** com scripts SQL para criação de tabelas, importação e análises.
+
+## Arquivos
+- `schema.sql`: DDL das tabelas finais e de staging
+- `load.sql`: importação dos CSVs e tratamento de inconsistências
+- `analytics.sql`: queries analíticas solicitadas
+
+## Trade-offs (documentação)
+
+### Normalização
+**Escolha:** Tabelas **normalizadas** (`despesas_consolidadas`, `operadoras_cadastro`, `despesas_agregadas`).
+- **Prós:** menor redundância, melhor manutenção e facilidade para atualizações parciais.
+- **Contras:** queries analíticas podem exigir joins.
+
+### Tipos de dados
+- **Valores monetários:** `NUMERIC(18,2)` para precisão decimal.
+- **Datas/Períodos:** `ano` e `trimestre` como `SMALLINT` (não há datas completas no CSV).
+
+### Importação e inconsistências
+Estratégia: carregar CSVs em tabelas **staging** (TEXT), validar e inserir nas tabelas finais.
+- **NULL em campos obrigatórios:** movidos para tabelas `rejeitados_*`.
+- **Strings em campos numéricos:** rejeitadas.
+- **Formatos numéricos com vírgula/ponto:** convertidos com `replace`.
+
+### Join cadastro x consolidado
+O cadastro é carregado e **deduplicado por CNPJ** (primeira ocorrência). Registros sem match ficam com colunas nulas no join (na etapa 2).
+
+### Ordenação (etapa 2.3)
+Ordenação em memória no pandas (adequado ao volume atual). Para volumes grandes, considerar sort externo.
+
+## Como executar
+
+1) Execute `schema.sql`
+2) Ajuste os caminhos dos CSVs em `load.sql` e execute
+3) Execute `analytics.sql`
+
+## Observações das queries
+
+**Query 1:** considera apenas operadoras com dados no primeiro e no último trimestre analisado (evita distorções por ausência de dados).
+
+**Query 2:** usa `despesas_agregadas` para total por UF e média por operadora.
+
+**Query 3:** compara a soma por operadora/trimestre com a média geral global; conta quem ficou acima em pelo menos 2 trimestres.
