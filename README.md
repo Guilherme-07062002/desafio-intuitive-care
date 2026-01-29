@@ -16,6 +16,11 @@ Este repositório contém a implementação das etapas **1**, **2** e **3** do t
 - Etapa 2: veja [2-transformacao-validacao/README.md](2-transformacao-validacao/README.md)
 - Etapa 3: veja [3-banco-de-dados/README.md](3-banco-de-dados/README.md)
 
+## Docker (opcional)
+
+Há um `docker-compose.yml` na raiz para subir PostgreSQL e inicializar o schema da etapa 3.
+Detalhes em [3-banco-de-dados/README.md](3-banco-de-dados/README.md).
+
 ## Saídas geradas
 - 1-integracao-api/data/normalized/despesas_sinistros.csv
 - 1-integracao-api/data/normalized/consolidado_despesas.csv

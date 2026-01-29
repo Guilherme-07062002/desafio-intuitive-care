@@ -5,6 +5,7 @@ Implementação em **PostgreSQL > 10** com scripts SQL para criação de tabelas
 ## Arquivos
 - `schema.sql`: DDL das tabelas finais e de staging
 - `load.sql`: importação dos CSVs e tratamento de inconsistências
+- `load_docker.sql`: importação usando paths de /workspace (Docker)
 - `analytics.sql`: queries analíticas solicitadas
 
 ## Trade-offs (documentação)
@@ -35,6 +36,19 @@ Ordenação em memória no pandas (adequado ao volume atual). Para volumes grand
 1) Execute `schema.sql`
 2) Ajuste os caminhos dos CSVs em `load.sql` e execute
 3) Execute `analytics.sql`
+
+## Docker (opcional)
+
+Há um `docker-compose.yml` na raiz que sobe um PostgreSQL já inicializado com o schema.
+
+Fluxo sugerido:
+1) Subir o container
+2) Rodar `load_docker.sql` (usa paths em `/workspace`)
+3) Rodar `analytics.sql`
+
+Observação: o cadastro de operadoras é esperado em
+`/workspace/2-transformacao-validacao/data/input/Relatorio_cadop.csv`.
+Se o arquivo tiver outro nome, ajuste o path no `load_docker.sql`.
 
 ## Observações das queries
 
