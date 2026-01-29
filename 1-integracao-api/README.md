@@ -41,6 +41,8 @@ Variáveis de ambiente opcionais:
  - `OPERADORAS_CSV_URL`: URL de um CSV com cadastro de operadoras (deve conter `Registro ANS`, `CNPJ`, `Razão Social` ou equivalentes)
  - `OPERADORAS_CSV_PATH`: caminho local para o mesmo CSV (caso não use URL)
 
+Se nenhuma variável for fornecida, o sistema usa automaticamente o cadastro padrão da ANS (operadoras ativas + canceladas).
+
 ## Estratégia de identificação
 
 A identificação ocorre em duas camadas:
@@ -50,6 +52,13 @@ A identificação ocorre em duas camadas:
 Isso captura casos onde o arquivo é genérico (ex.: `3T2025.csv`), mas a coluna `DESCRICAO` contém itens como "DESPESAS COM EVENTOS/SINISTROS".
 
 Se você souber códigos contábeis de referência (ex.: prefixos de `CD_CONTA_CONTABIL` que identifiquem sinistros), adicione-os facilmente na função `_filter_rows_by_keywords` para filtrar por código além de palavras.
+
+## Resiliência a múltiplos arquivos por trimestre
+
+- A coleta dos últimos 3 trimestres retorna **todos os arquivos ZIP** associados a cada trimestre, mesmo quando:
+  - os ZIPs estão diretamente no diretório do ano (ex.: `2025/1T2025.zip`), ou
+  - há pastas de trimestre (ex.: `2025/1T2025/`) com múltiplos ZIPs internos.
+- Isso garante aderência ao requisito de “múltiplos arquivos/estruturas diferentes”.
 
 ## Normalização
 

@@ -82,22 +82,52 @@ def _filter_rows_by_keywords(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
     mask = pd.Series(False, index=df.index)
-    obj_cols = [c for c in df.columns if df[c].dtype == object]
-    for c in obj_cols:
+    evento_terms = ["evento", "eventos", "sinistro", "sinistros"]
+    evento_regex = "|".join(evento_terms)
+    # Prioriza a coluna DESCRICAO quando presente
+    if 'DESCRICAO' in df.columns:
         try:
-            col_norm = df[c].astype(str).map(norm)
-            for k in config.KEYWORDS:
-                mask = mask | col_norm.str.contains(k, na=False)
+            col_norm = df['DESCRICAO'].astype(str).map(norm)
+            mask_event = col_norm.str.contains(evento_regex, na=False)
+            mask_despesa_event = col_norm.str.contains("despesa", na=False) & mask_event
+            # Excluir categorias claramente não relacionadas a eventos/sinistros
+            excl_terms = [
+                "administrativ", "financeir", "publicidad", "propagand", "tribut",
+                "receit", "aplicacao", "aplicacoes", "juros", "variacao cambial",
+            ]
+            excl_regex = "|".join(excl_terms)
+            mask_excl = col_norm.str.contains(excl_regex, na=False)
+            mask = mask | ((mask_event | mask_despesa_event) & ~mask_excl)
         except Exception:
-            continue
+            pass
+    # Fallback: escaneia todas colunas textuais (somente termos de evento/sinistro)
+    if not mask.any():
+        obj_cols = [c for c in df.columns if pd.api.types.is_object_dtype(df[c])]
+        for c in obj_cols:
+            try:
+                col_norm = df[c].astype(str).map(norm)
+                mask = mask | col_norm.str.contains(evento_regex, na=False)
+            except Exception:
+                continue
     return df[mask]
 
 
 def normalize_dataframe(df: pd.DataFrame, *, ano: int | None, trimestre: int | None, arquivo: str) -> pd.DataFrame:
     cols = list(df.columns)
-    valor_col = find_best_column(cols, [r"\bvalor(es)?\b", r"\bvlr?\b", r"despesa", r"total"]) or None
+    valor_col = find_best_column(
+        cols,
+        [
+            r"\bvalor(es)?\b",
+            r"\bvlr?\b",
+            r"despesa",
+            r"total",
+            r"vl[_ ]?saldo[_ ]?final",
+            r"saldo[_ ]?final",
+            r"vl[_ ]?saldo[_ ]?inicial",
+        ],
+    ) or None
     desc_col = find_best_column(cols, [r"descricao", r"conta", r"item", r"titulo"]) or None
-    ans_col = find_best_column(cols, [r"registro\s*ans", r"\bans\b", r"codigo\s*ans"]) or None
+    ans_col = find_best_column(cols, [r"registro\s*ans", r"\bans\b", r"codigo\s*ans", r"reg[_ ]?ans"]) or None
     comp_col = find_best_column(cols, [r"competencia", r"periodo", r"mes", r"ano"]) or None
 
     out = pd.DataFrame()
@@ -238,6 +268,14 @@ def process_quarter_zip(url: str):
 
 
 def run_pipeline():
+    # Tornar execução idempotente: recriar arquivo normalizado a cada run
+    import os
+    os.makedirs(config.OUT_DIR, exist_ok=True)
+    if os.path.exists(config.OUT_FILE):
+        try:
+            os.remove(config.OUT_FILE)
+        except Exception as e:
+            print(f"[WARN] Não foi possível remover arquivo normalizado existente: {e}")
     urls = get_last_3_quarters_urls()
     if not urls:
         print("Nenhuma URL de trimestre encontrada.")

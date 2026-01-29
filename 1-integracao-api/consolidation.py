@@ -10,12 +10,31 @@ def load_operadoras_mapping() -> pd.DataFrame:
     src_url = os.getenv("OPERADORAS_CSV_URL", "").strip()
     local_path = os.getenv("OPERADORAS_CSV_PATH", "").strip()
 
+    def _read_operadoras_csv(path_or_url: str) -> pd.DataFrame:
+        # Prioriza UTF-8 (cadastro ANS atual), com fallback para Latin-1
+        try:
+            return pd.read_csv(path_or_url, sep=None, engine="python", dtype=str, encoding="utf-8")
+        except Exception:
+            return pd.read_csv(path_or_url, sep=None, engine="python", dtype=str, encoding="latin1")
+
     def _normalize_operadoras_df(df: pd.DataFrame) -> pd.DataFrame:
         from utils import find_best_column
         cols = list(df.columns)
-        reg_col = find_best_column(cols, [r"registro\s*ans", r"\bans\b", r"codigo\s*ans", r"cod.*ans"]) or None
+        reg_col = find_best_column(
+            cols,
+            [
+                r"registro\s*ans",
+                r"\bans\b",
+                r"codigo\s*ans",
+                r"cod.*ans",
+                r"registro[_\s]*operadora",
+            ],
+        ) or None
         cnpj_col = find_best_column(cols, [r"cnpj"]) or None
-        razao_col = find_best_column(cols, [r"razao\s*social", r"nome\s*empresarial", r"razao"]) or None
+        razao_col = find_best_column(
+            cols,
+            [r"razao[_\s]*social", r"nome\s*empresarial", r"razao"],
+        ) or None
         if not reg_col:
             return pd.DataFrame(columns=["registro_ans","cnpj","razao_social"])  # vazio
         out = pd.DataFrame()
@@ -33,16 +52,28 @@ def load_operadoras_mapping() -> pd.DataFrame:
 
     if src_url:
         try:
-            df = pd.read_csv(src_url, sep=None, engine="python", dtype=str)
+            df = _read_operadoras_csv(src_url)
             return _normalize_operadoras_df(df)
         except Exception as e:
             print(f"[WARN] Falha ao baixar operadoras de URL: {e}")
     if local_path and os.path.exists(local_path):
         try:
-            df = pd.read_csv(local_path, sep=None, engine="python", dtype=str)
+            df = _read_operadoras_csv(local_path)
             return _normalize_operadoras_df(df)
         except Exception as e:
             print(f"[WARN] Falha ao ler operadoras de arquivo local: {e}")
+    # Fallback padrão (ANS): concatena ativas + canceladas
+    fallback_frames = []
+    for url in config.DEFAULT_OPERADORAS_URLS:
+        try:
+            df = _read_operadoras_csv(url)
+            fallback_frames.append(_normalize_operadoras_df(df))
+        except Exception as e:
+            print(f"[WARN] Falha ao baixar operadoras padrão {url}: {e}")
+    if fallback_frames:
+        merged = pd.concat(fallback_frames, ignore_index=True)
+        return merged.drop_duplicates()
+
     print("[WARN] Mapeamento de operadoras indisponível; CNPJ/RazaoSocial podem ficar vazios.")
     return pd.DataFrame(columns=["registro_ans","cnpj","razao_social"])  # vazio
 
@@ -70,7 +101,15 @@ def consolidate_and_analyze():
 
     oper = load_operadoras_mapping()
     if not oper.empty:
-        df = df.merge(oper, how="left", left_on=df["registro_ans"].astype(str).str.extract(r"(\d+)")[0], right_on="registro_ans", suffixes=("",""))
+        df["registro_ans_key"] = df["registro_ans"].astype(str).str.extract(r"(\d+)")[0]
+        df = df.merge(
+            oper,
+            how="left",
+            left_on="registro_ans_key",
+            right_on="registro_ans",
+            suffixes=("", "_oper"),
+        )
+        df = df.drop(columns=["registro_ans_key"])
     else:
         df["cnpj"] = None
         df["razao_social"] = None
