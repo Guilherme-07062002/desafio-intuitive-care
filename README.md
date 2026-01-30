@@ -31,3 +31,16 @@ Detalhes em [3-banco-de-dados/README.md](3-banco-de-dados/README.md).
 - 3-banco-de-dados/schema.sql
 - 3-banco-de-dados/load.sql
 - 3-banco-de-dados/analytics.sql
+
+## Empacotamento final
+
+Para cumprir o requisito de compactar todos os arquivos em um único ZIP nomeado como `Teste_{seu_nome}.zip`, use o script na raiz:
+
+1) Gere todos os arquivos das etapas 1, 2 e 3.
+2) Execute o empacotamento:
+
+```bash
+python package_test.py --nome SeuNome
+```
+
+O ZIP será criado na raiz do projeto. O script ignora apenas pastas de ambiente e cache (`.venv`, `.git`, `__pycache__`).
