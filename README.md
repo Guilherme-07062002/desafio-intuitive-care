@@ -15,6 +15,7 @@ Este repositório contém a implementação das etapas **1**, **2** e **3** do t
 - Etapas 1.1–1.3: veja [1-integracao-api/README.md](1-integracao-api/README.md)
 - Etapa 2: veja [2-transformacao-validacao/README.md](2-transformacao-validacao/README.md)
 - Etapa 3: veja [3-banco-de-dados/README.md](3-banco-de-dados/README.md)
+- Etapa 4: veja [4-interface-e-api/README.md](4-interface-e-api/README.md)
 
 ## Docker (opcional)
 
