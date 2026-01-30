@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,6 +56,21 @@ def _find_col(cols: list[str], keywords: list[str]) -> str | None:
     return None
 
 
+def _parse_decimal_series(series: pd.Series) -> pd.Series:
+    cleaned = series.astype(str).str.strip()
+    has_comma = cleaned.str.contains(",", na=False)
+    parsed = pd.Series(np.nan, index=cleaned.index, dtype="float64")
+
+    if has_comma.any():
+        br = cleaned[has_comma].str.replace(".", "", regex=False).str.replace(",", ".")
+        parsed.loc[has_comma] = pd.to_numeric(br, errors="coerce")
+
+    if (~has_comma).any():
+        parsed.loc[~has_comma] = pd.to_numeric(cleaned[~has_comma], errors="coerce")
+
+    return parsed
+
+
 def load_operadoras() -> pd.DataFrame:
     df = _read_csv_any(OPERADORAS_CSV)
     if df.empty:
@@ -96,11 +112,7 @@ def load_consolidado() -> pd.DataFrame:
     out["trimestre"] = pd.to_numeric(df[tri_col], errors="coerce").astype("Int64") if tri_col else None
     out["ano"] = pd.to_numeric(df[ano_col], errors="coerce").astype("Int64") if ano_col else None
     out["valor_despesas"] = (
-        df[val_col]
-        .astype(str)
-        .str.replace(".", "", regex=False)
-        .str.replace(",", ".")
-        .pipe(pd.to_numeric, errors="coerce")
+        _parse_decimal_series(df[val_col])
         if val_col
         else None
     )
@@ -121,11 +133,7 @@ def load_agregadas() -> pd.DataFrame:
     out["razao_social"] = df[razao_col].astype(str) if razao_col else None
     out["uf"] = df[uf_col].astype(str).str.upper() if uf_col else None
     out["total_despesas"] = (
-        df[total_col]
-        .astype(str)
-        .str.replace(".", "", regex=False)
-        .str.replace(",", ".")
-        .pipe(pd.to_numeric, errors="coerce")
+        _parse_decimal_series(df[total_col])
         if total_col
         else None
     )
@@ -198,17 +206,26 @@ def _get_stats_cached() -> dict[str, Any]:
             .rename(columns={"valor_despesas": "total_despesas"})
         )
 
-        oper = load_operadoras()
-        by_uf = []
-        if not oper.empty:
-            cons_uf = cons.merge(oper[["cnpj", "uf"]], on="cnpj", how="left")
+        by_uf: list[dict[str, Any]] = []
+        agregadas = load_agregadas()
+        if not agregadas.empty:
             by_uf = (
-                cons_uf.groupby("uf")["valor_despesas"]
+                agregadas.groupby("uf", dropna=False)["total_despesas"]
                 .sum()
                 .reset_index()
-                .sort_values("valor_despesas", ascending=False)
-                .rename(columns={"valor_despesas": "total_despesas"})
+                .sort_values("total_despesas", ascending=False)
             ).to_dict(orient="records")
+        else:
+            oper = load_operadoras()
+            if not oper.empty:
+                cons_uf = cons.merge(oper[["cnpj", "uf"]], on="cnpj", how="left")
+                by_uf = (
+                    cons_uf.groupby("uf", dropna=False)["valor_despesas"]
+                    .sum()
+                    .reset_index()
+                    .sort_values("valor_despesas", ascending=False)
+                    .rename(columns={"valor_despesas": "total_despesas"})
+                ).to_dict(orient="records")
 
         stats = {
             "total_despesas": total_despesas,
