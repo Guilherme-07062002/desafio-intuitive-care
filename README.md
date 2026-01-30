@@ -1,6 +1,6 @@
 # Teste Intuitive Care – Estágio
 
-Este repositório contém a implementação das etapas **1** e **2** do teste em Python.
+Este repositório contém a implementação das etapas **1**, **2** e **3** do teste em Python.
 
 ## Requisitos atendidos
 - Python (3.10+) para integração com a API pública.
@@ -14,6 +14,12 @@ Este repositório contém a implementação das etapas **1** e **2** do teste em
 
 - Etapas 1.1–1.3: veja [1-integracao-api/README.md](1-integracao-api/README.md)
 - Etapa 2: veja [2-transformacao-validacao/README.md](2-transformacao-validacao/README.md)
+- Etapa 3: veja [3-banco-de-dados/README.md](3-banco-de-dados/README.md)
+
+## Docker (opcional)
+
+Há um `docker-compose.yml` na raiz para subir PostgreSQL e inicializar o schema e a carga da etapa 3 automaticamente.
+Detalhes em [3-banco-de-dados/README.md](3-banco-de-dados/README.md).
 
 ## Saídas geradas
 - 1-integracao-api/data/normalized/despesas_sinistros.csv
@@ -22,3 +28,19 @@ Este repositório contém a implementação das etapas **1** e **2** do teste em
 - 1-integracao-api/data/normalized/consolidado_despesas_issues.csv
 - 2-transformacao-validacao/data/output/consolidado_enriquecido.csv
 - 2-transformacao-validacao/data/output/despesas_agregadas.csv
+- 3-banco-de-dados/schema.sql
+- 3-banco-de-dados/load.sql
+- 3-banco-de-dados/analytics.sql
+
+## Empacotamento final
+
+Para cumprir o requisito de compactar todos os arquivos em um único ZIP nomeado como `Teste_{seu_nome}.zip`, use o script na raiz:
+
+1) Gere todos os arquivos das etapas 1, 2 e 3.
+2) Execute o empacotamento:
+
+```bash
+python package_test.py --nome SeuNome
+```
+
+O ZIP será criado na raiz do projeto. O script ignora apenas pastas de ambiente e cache (`.venv`, `.git`, `__pycache__`).

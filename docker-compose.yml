@@ -1,0 +1,15 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: intuitive-care-postgres
+    environment:
+      POSTGRES_USER: intuitive
+      POSTGRES_PASSWORD: intuitive
+      POSTGRES_DB: intuitive_care
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./3-banco-de-dados/init:/docker-entrypoint-initdb.d:ro
+      - ./:/workspace:ro
