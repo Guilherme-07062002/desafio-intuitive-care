@@ -29,9 +29,9 @@ Parâmetros opcionais:
 - `RazaoSocial` não vazia
 
 ### Trade-off: CNPJ inválido
-**Estratégia escolhida:** manter o registro, mas marcar `cnpj_valido=false` e **não usar** CNPJ inválido para o join com cadastro.
-- **Prós:** preserva informações e evita perda de dados.
-- **Contras:** alguns registros permanecem sem enriquecimento por ausência de CNPJ válido.
+**Estratégia escolhida:** manter o registro, marcar `cnpj_valido=false` e **tentar o join** usando o CNPJ normalizado (apenas dígitos).
+- **Prós:** aumenta o enriquecimento com `UF`, `Modalidade` e `RegistroANS` quando há inconsistências de validação no consolidado.
+- **Contras:** pode gerar *matches* incorretos se o CNPJ estiver realmente errado; ainda assim o flag `cnpj_valido` permite auditar.
 
 ## Enriquecimento (2.2)
 - O CSV de operadoras ativas é baixado do diretório da ANS.

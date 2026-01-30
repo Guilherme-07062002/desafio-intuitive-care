@@ -1,0 +1,101 @@
+{
+  "info": {
+    "name": "Intuitive Care API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "cnpj", "value": "00000000000000" }
+  ],
+  "item": [
+    {
+      "name": "Listar operadoras",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/operadoras?page=1&limit=20&q=",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "operadoras"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" },
+            { "key": "q", "value": "" }
+          ]
+        }
+      },
+      "response": [
+        {
+          "name": "Exemplo",
+          "originalRequest": { "method": "GET", "url": "{{baseUrl}}/api/operadoras?page=1&limit=20" },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "body": "{\"data\":[{\"cnpj\":\"00000000000000\",\"razao_social\":\"OPERADORA X\",\"registro_ans\":\"12345\",\"modalidade\":\"MEDICINA DE GRUPO\",\"uf\":\"SP\",\"total_despesas\":123456.78}],\"total\":1,\"page\":1,\"limit\":20,\"pages\":1}"
+        }
+      ]
+    },
+    {
+      "name": "Detalhes da operadora",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/operadoras/{{cnpj}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "operadoras", "{{cnpj}}"]
+        }
+      },
+      "response": [
+        {
+          "name": "Exemplo",
+          "originalRequest": { "method": "GET", "url": "{{baseUrl}}/api/operadoras/{{cnpj}}" },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "body": "{\"cnpj\":\"00000000000000\",\"razao_social\":\"OPERADORA X\",\"registro_ans\":\"12345\",\"modalidade\":\"MEDICINA DE GRUPO\",\"uf\":\"SP\",\"total_despesas\":123456.78}"
+        }
+      ]
+    },
+    {
+      "name": "Histórico de despesas",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/operadoras/{{cnpj}}/despesas",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "operadoras", "{{cnpj}}", "despesas"]
+        }
+      },
+      "response": [
+        {
+          "name": "Exemplo",
+          "originalRequest": { "method": "GET", "url": "{{baseUrl}}/api/operadoras/{{cnpj}}/despesas" },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "body": "{\"data\":[{\"ano\":2025,\"trimestre\":1,\"total_despesas\":1000.0},{\"ano\":2025,\"trimestre\":2,\"total_despesas\":1200.0}]}"
+        }
+      ]
+    },
+    {
+      "name": "Estatísticas",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/estatisticas",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "estatisticas"]
+        }
+      },
+      "response": [
+        {
+          "name": "Exemplo",
+          "originalRequest": { "method": "GET", "url": "{{baseUrl}}/api/estatisticas" },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "body": "{\"total_despesas\":1234567.89,\"media_despesas\":1234.56,\"top_operadoras\":[{\"cnpj\":\"00000000000000\",\"razao_social\":\"OPERADORA X\",\"total_despesas\":123456.78}],\"despesas_por_uf\":[{\"uf\":\"SP\",\"total_despesas\":999999.99}],\"generated_at\":1700000000}"
+        }
+      ]
+    }
+  ]
+}
