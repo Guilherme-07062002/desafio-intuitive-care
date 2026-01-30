@@ -1,8 +1,12 @@
 # Teste 4 – API e Interface Web
 
-> **Atalho (recomendado):** para rodar **todas as etapas** e iniciar **backend + frontend** automaticamente no Windows, use o script principal na raiz:
+> **Atalho (recomendado):** para rodar **todas as etapas** e iniciar **backend + frontend** automaticamente, use o script principal na raiz:
 >
+> **Windows**
 > `powershell -ExecutionPolicy Bypass -File run_all.ps1`
+>
+> **Linux/macOS**
+> `chmod +x run_all.sh && ./run_all.sh`
 
 Este módulo usa os **CSVs gerados nas etapas 1 e 2** como fonte de dados. Se preferir usar banco, basta apontar as variáveis de ambiente para outros arquivos CSV exportados do banco.
 

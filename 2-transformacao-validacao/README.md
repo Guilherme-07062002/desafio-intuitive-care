@@ -6,7 +6,11 @@ Este módulo executa validações, enriquecimento e agregações a partir do `co
 
 > **Atalho (recomendado):** você pode executar **todas as etapas** usando o script principal na raiz do projeto:
 >
+> **Windows**
 > `powershell -ExecutionPolicy Bypass -File run_all.ps1`
+>
+> **Linux/macOS**
+> `chmod +x run_all.sh && ./run_all.sh`
 
 1) Ative o ambiente e instale dependências (se ainda não estiver):
 

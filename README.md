@@ -20,6 +20,13 @@ Para rodar **todas as etapas** e iniciar **backend + frontend** automaticamente 
 powershell -ExecutionPolicy Bypass -File run_all.ps1
 ```
 
+No Linux/macOS:
+
+```bash
+chmod +x run_all.sh
+./run_all.sh
+```
+
 Ao final, abra `http://localhost:5173`.
 
 - Etapas 1.1–1.3: veja [1-integracao-api/README.md](1-integracao-api/README.md)
