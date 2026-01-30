@@ -23,8 +23,12 @@ async function load() {
   try {
     const stats = await fetchEstatisticas();
     const data = stats.despesas_por_uf || [];
-    const labels = data.map((d) => d.uf || "SEM_UF");
-    const values = data.map((d) => Number(d.total_despesas || 0));
+    const semCadastro = data.filter((d) => (d.uf || "SEM_UF") === "SEM_CADASTRO");
+    const demais = data.filter((d) => (d.uf || "SEM_UF") !== "SEM_CADASTRO");
+    const ordered = [...demais, ...semCadastro];
+
+    const labels = ordered.map((d) => d.uf || "SEM_UF");
+    const values = ordered.map((d) => Number(d.total_despesas || 0));
 
     await nextTick();
 
