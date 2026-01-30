@@ -33,6 +33,10 @@ Ordenação em memória no pandas (adequado ao volume atual). Para volumes grand
 
 ## Como executar
 
+> **Atalho (recomendado):** para gerar os CSVs e subir a interface automaticamente no Windows, use o script principal na raiz:
+>
+> `powershell -ExecutionPolicy Bypass -File run_all.ps1`
+
 1) Execute `schema.sql`
 2) Ajuste os caminhos dos CSVs em `load.sql` e execute
 3) Execute `analytics.sql`

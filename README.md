@@ -12,6 +12,16 @@ Este repositório contém a implementação das etapas **1**, **2** e **3** do t
 
 ## Como executar
 
+## Execução completa (recomendado)
+
+Para rodar **todas as etapas** e iniciar **backend + frontend** automaticamente no Windows, use o script principal:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File run_all.ps1
+```
+
+Ao final, abra `http://localhost:5173`.
+
 - Etapas 1.1–1.3: veja [1-integracao-api/README.md](1-integracao-api/README.md)
 - Etapa 2: veja [2-transformacao-validacao/README.md](2-transformacao-validacao/README.md)
 - Etapa 3: veja [3-banco-de-dados/README.md](3-banco-de-dados/README.md)

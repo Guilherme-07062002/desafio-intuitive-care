@@ -4,6 +4,10 @@ Este módulo executa validações, enriquecimento e agregações a partir do `co
 
 ## Como executar
 
+> **Atalho (recomendado):** você pode executar **todas as etapas** usando o script principal na raiz do projeto:
+>
+> `powershell -ExecutionPolicy Bypass -File run_all.ps1`
+
 1) Ative o ambiente e instale dependências (se ainda não estiver):
 
 - Use as mesmas dependências da etapa 1 (pandas, requests, beautifulsoup4).

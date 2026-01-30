@@ -4,6 +4,10 @@ Este módulo baixa os últimos trimestres disponíveis no diretório de Demonstr
 
 ## Como rodar
 
+> **Atalho (recomendado):** você pode executar **todas as etapas** usando o script principal na raiz do projeto:
+>
+> `powershell -ExecutionPolicy Bypass -File run_all.ps1`
+
 1) Preparar ambiente (dentro da pasta `1-integracao-api/`):
 
 ```bash
