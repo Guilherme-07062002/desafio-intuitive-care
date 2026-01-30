@@ -29,6 +29,16 @@ chmod +x run_all.sh
 
 Ao final, abra `http://localhost:5173`.
 
+### Exemplo de configuração (opcional)
+
+Para melhorar a identificação de despesas por códigos contábeis, você pode configurar os prefixos:
+
+**Windows (PowerShell)**
+`$env:SINISTRO_CODE_PREFIXES="411,412,413"`
+
+**Linux/macOS**
+`export SINISTRO_CODE_PREFIXES="411,412,413"`
+
 - Etapas 1.1–1.3: veja [1-integracao-api/README.md](1-integracao-api/README.md)
 - Etapa 2: veja [2-transformacao-validacao/README.md](2-transformacao-validacao/README.md)
 - Etapa 3: veja [3-banco-de-dados/README.md](3-banco-de-dados/README.md)

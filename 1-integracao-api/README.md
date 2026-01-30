@@ -46,6 +46,7 @@ Variáveis de ambiente opcionais:
 - `HTTP_BACKOFF` (padrão 0.5)
 - `HTTP_USER_AGENT` (padrão `intuitive-care-bot/1.0 (+requests)`)
 - `DEBUG_LOG` (true/false): imprime amostras e colunas quando não há correspondência
+- `SINISTRO_CODE_PREFIXES`: prefixos de códigos contábeis para classificar eventos/sinistros (ex.: `411,412,413`)
  - `OPERADORAS_CSV_URL`: URL de um CSV com cadastro de operadoras (deve conter `Registro ANS`, `CNPJ`, `Razão Social` ou equivalentes)
  - `OPERADORAS_CSV_PATH`: caminho local para o mesmo CSV (caso não use URL)
 

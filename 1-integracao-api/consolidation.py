@@ -138,9 +138,12 @@ def consolidate_and_analyze():
         comp_ano = parsed.apply(lambda x: x[0])
         comp_tri = parsed.apply(lambda x: x[1])
         mask_conf = (
-            comp_ano.notna() & comp_tri.notna() &
-            (comp_ano.astype("Int64") != df["ano"]) |
-            (comp_tri.astype("Int64") != df["trimestre"]) 
+            comp_ano.notna()
+            & comp_tri.notna()
+            & (
+                (comp_ano.astype("Int64") != df["ano"])
+                | (comp_tri.astype("Int64") != df["trimestre"])
+            )
         )
         inconsistent = df[mask_conf]
         if not inconsistent.empty:

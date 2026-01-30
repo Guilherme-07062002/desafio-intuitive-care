@@ -84,6 +84,22 @@ def _filter_rows_by_keywords(df: pd.DataFrame) -> pd.DataFrame:
     mask = pd.Series(False, index=df.index)
     evento_terms = ["evento", "eventos", "sinistro", "sinistros"]
     evento_regex = "|".join(evento_terms)
+    # Critério adicional por códigos contábeis (quando configurado)
+    if config.SINISTRO_CODE_PREFIXES:
+        code_col = find_best_column(
+            list(df.columns),
+            [r"conta.*contabil", r"cd[_\s]*conta", r"codigo.*conta", r"conta.*codigo"],
+        )
+        if code_col and code_col in df:
+            prefixes = [re.sub(r"\D", "", p) for p in config.SINISTRO_CODE_PREFIXES]
+            prefixes = [p for p in prefixes if p]
+            if prefixes:
+                try:
+                    codes = df[code_col].astype(str).str.replace(r"\D", "", regex=True)
+                    mask_code = codes.str.startswith(tuple(prefixes))
+                    mask = mask | mask_code
+                except Exception:
+                    pass
     # Prioriza a coluna DESCRICAO quando presente
     if 'DESCRICAO' in df.columns:
         try:

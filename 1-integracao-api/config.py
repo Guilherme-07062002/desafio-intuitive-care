@@ -26,3 +26,7 @@ ISSUES_CSV = os.path.join(OUT_DIR, 'consolidado_despesas_issues.csv')
 
 KEYWORDS = ["despesa", "despesas", "evento", "eventos", "sinistro", "sinistros"]
 ALLOWED_EXTS = (".csv", ".txt", ".xlsx", ".xlsm", ".xltx", ".xltm")
+
+# Prefixos de códigos contábeis para identificar eventos/sinistros (opcional)
+# Exemplo: SINISTRO_CODE_PREFIXES=411,412,413
+SINISTRO_CODE_PREFIXES = [p.strip() for p in os.getenv("SINISTRO_CODE_PREFIXES", "").split(",") if p.strip()]
