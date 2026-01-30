@@ -3,12 +3,12 @@
     <h2>Distribuição de despesas por UF</h2>
     <div v-if="loading" class="state">Carregando...</div>
     <div v-else-if="error" class="state error">{{ error }}</div>
-    <canvas v-else ref="canvas" height="120"></canvas>
+    <canvas v-show="!loading && !error" ref="canvas" height="120"></canvas>
   </section>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, nextTick } from "vue";
 import { Chart } from "chart.js/auto";
 import { fetchEstatisticas } from "../api";
 
@@ -25,6 +25,8 @@ async function load() {
     const data = stats.despesas_por_uf || [];
     const labels = data.map((d) => d.uf || "SEM_UF");
     const values = data.map((d) => Number(d.total_despesas || 0));
+
+    await nextTick();
 
     if (chartInstance) {
       chartInstance.destroy();

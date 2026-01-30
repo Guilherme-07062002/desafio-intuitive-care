@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 BASE_DIR = os.path.dirname(__file__)
 DATA_DIR = os.path.join(BASE_DIR, "data")
 OUT_DIR = os.path.join(DATA_DIR, "output")
+LOCAL_OPERADORAS = os.path.join(DATA_DIR, "input", "Relatorio_cadop.csv")
 INPUT_DEFAULT = os.path.join(
 	BASE_DIR,
 	"..",
@@ -126,7 +127,10 @@ def load_operadoras_df(path: str) -> pd.DataFrame:
 
 def normalize_operadoras(df: pd.DataFrame) -> pd.DataFrame:
 	cols = list(df.columns)
-	reg_col = find_best_column(cols, [r"registro\s*ans", r"\bans\b", r"codigo\s*ans"])
+	reg_col = find_best_column(
+		cols,
+		[r"registro\s*ans", r"\bans\b", r"codigo\s*ans", r"registro[_\s]*operadora"],
+	)
 	cnpj_col = find_best_column(cols, [r"cnpj"])
 	mod_col = find_best_column(cols, [r"modalidade"])
 	uf_col = find_best_column(cols, [r"\buf\b", r"estado", r"sigla\s*uf"]) 
@@ -176,7 +180,7 @@ def validate_and_enrich(df: pd.DataFrame, operadoras: pd.DataFrame) -> pd.DataFr
 	out["valor_positivo"] = pd.to_numeric(out["ValorDespesas"], errors="coerce").fillna(0) > 0
 	out["razao_social_valida"] = out["RazaoSocial"].apply(_is_nonempty_text)
 
-	out["cnpj_clean"] = out["CNPJ"].apply(lambda x: normalize_cnpj(x) if is_valid_cnpj(x) else None)
+	out["cnpj_clean"] = out["CNPJ"].apply(normalize_cnpj)
 
 	if not operadoras.empty:
 		oper = dedupe_operadoras(operadoras)
@@ -233,11 +237,16 @@ def run(input_csv: str, output_dir: str, operadoras_url: str | None):
 
 	oper_url = operadoras_url or get_operadoras_csv_url()
 	oper_df = pd.DataFrame(columns=["cnpj", "registro_ans", "modalidade", "uf"])
+	oper_loaded = False
 	if oper_url:
 		dest = os.path.join(DATA_DIR, "input", os.path.basename(oper_url))
 		path = download_csv(oper_url, dest)
 		if path and os.path.exists(path):
 			oper_df = normalize_operadoras(load_operadoras_df(path))
+			oper_loaded = not oper_df.empty
+
+	if not oper_loaded and os.path.exists(LOCAL_OPERADORAS):
+		oper_df = normalize_operadoras(load_operadoras_df(LOCAL_OPERADORAS))
 
 	df = load_consolidado(input_csv)
 	enriched = validate_and_enrich(df, oper_df)
