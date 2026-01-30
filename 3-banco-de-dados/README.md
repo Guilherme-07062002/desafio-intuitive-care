@@ -56,4 +56,4 @@ Se o arquivo tiver outro nome, ajuste o path no `load_docker.sql`.
 
 **Query 2:** usa `despesas_agregadas` para total por UF e média por operadora.
 
-**Query 3:** compara a soma por operadora/trimestre com a média geral global; conta quem ficou acima em pelo menos 2 trimestres.
+**Query 3:** considera apenas operadoras com dados nos 3 trimestres analisados; compara a soma por operadora/trimestre com a média geral global e conta quem ficou acima em pelo menos 2 trimestres.

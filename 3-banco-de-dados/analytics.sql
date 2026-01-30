@@ -57,9 +57,13 @@ ORDER BY total_uf DESC
 LIMIT 5;
 
 -- Query 3: operadoras com despesas acima da média geral em >= 2 dos 3 trimestres
--- Estratégia: média geral calculada sobre todas as linhas de despesas_consolidadas.
+-- Estratégia: considerar apenas operadoras com dados nos 3 trimestres analisados.
 WITH media_geral AS (
     SELECT AVG(valor_despesas) AS media
+    FROM despesas_consolidadas
+),
+quarters AS (
+    SELECT DISTINCT ano, trimestre
     FROM despesas_consolidadas
 ),
 por_trimestre AS (
@@ -71,10 +75,22 @@ por_trimestre AS (
     FROM despesas_consolidadas
     GROUP BY COALESCE(cnpj, razao_social), ano, trimestre
 ),
+completo AS (
+    SELECT p.*
+    FROM por_trimestre p
+    JOIN quarters q USING (ano, trimestre)
+),
+completo_3 AS (
+    SELECT op_key
+    FROM completo
+    GROUP BY op_key
+    HAVING COUNT(*) = 3
+),
 marcado AS (
     SELECT
         p.*, (p.total > m.media) AS acima_media
-    FROM por_trimestre p
+    FROM completo p
+    JOIN completo_3 c3 ON c3.op_key = p.op_key
     CROSS JOIN media_geral m
 ),
 contagem AS (
